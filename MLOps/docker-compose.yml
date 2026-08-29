@@ -1,0 +1,142 @@
+version: '3.9'
+
+x-airflow-common: &airflow-common
+  build:
+    context: ..
+    dockerfile: MLOps/airflow/Dockerfile
+  environment: &airflow-common-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+    AIRFLOW__WEBSERVER__EXPOSE_CONFIG: 'true'
+    PYTHONPATH: /opt/project
+    USE_DB: 'true'
+    DB_USER: airflow
+    DB_PASSWORD: airflow
+    DB_HOST: postgres
+    DB_PORT: '5432'
+    DB_NAME: homecredit
+  user: "${AIRFLOW_UID:-50000}:0"
+  volumes:
+    - ../dags:/opt/airflow/dags
+    - ../airflow_logs:/opt/airflow/logs
+    - ..:/opt/project
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: airflow-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - postgres-db-volume:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  homecredit-db-init:
+    image: postgres:15
+    container_name: homecredit-db-init
+    environment:
+      PGUSER: airflow
+      PGPASSWORD: airflow
+      PGHOST: postgres
+      PGPORT: '5432'
+      PGDATABASE: airflow
+    command:
+      - /bin/bash
+      - -ec
+      - |
+        until pg_isready -h postgres -U airflow -d airflow; do sleep 2; done
+        if ! psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'homecredit'" | grep -q 1; then
+          psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE homecredit OWNER airflow"
+        fi
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  airflow-init:
+    <<: *airflow-common
+    container_name: airflow-init
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate && \
+        airflow users create \
+          --username admin \
+          --password admin \
+          --firstname Admin \
+          --lastname FIA \
+          --role Admin \
+          --email admin@example.com
+    depends_on:
+      postgres:
+        condition: service_healthy
+      homecredit-db-init:
+        condition: service_completed_successfully
+    restart: 'no'
+
+  airflow-webserver:
+    <<: *airflow-common
+    container_name: airflow-webserver
+    command: webserver
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      homecredit-db-init:
+        condition: service_completed_successfully
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: airflow-scheduler
+    command: scheduler
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  creditguard-app:
+    build:
+      context: ..
+      dockerfile: app/Dockerfile
+    container_name: creditguard-app
+    ports:
+      - "8501:8501"
+    environment:
+      PYTHONUNBUFFERED: '1'
+      DATABASE_URL: postgresql+psycopg2://airflow:airflow@postgres:5432/homecredit
+      USE_DB: 'true'
+      DB_USER: airflow
+      DB_PASSWORD: airflow
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DB_NAME: homecredit
+    volumes:
+      - ..:/workspace
+    depends_on:
+      homecredit-db-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  postgres-db-volume:

@@ -1,0 +1,7 @@
+airflow_logs/
+.git/
+.venv/
+__pycache__/
+*.pyc
+Dados/raw/
+Model/artifacts/

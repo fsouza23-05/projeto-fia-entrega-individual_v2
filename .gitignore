@@ -1,0 +1,40 @@
+# Virtual Environments
+creditguard-env/
+venv/
+.venv/
+env/
+
+# Python
+__pycache__/
+*.pyc
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Model Artifacts (exceto os versionados em Model/artifacts/)
+*.pkl
+*.joblib
+!Model/artifacts/*.joblib
+
+# VS Code
+.vscode/
+
+# Data
+Dados/raw/*.csv
+Dados/abt_full.csv
+Dados/abt.csv
+Dados/clean_data.csv
+
+# Airflow / Docker runtime
+airflow_logs/*
+!airflow_logs/.gitkeep
+.env
+.env.*
+
+# Python tooling caches
+.pytest_cache/
+.mypy_cache/
+
+# OS temp files
+.DS_Store
+Thumbs.db

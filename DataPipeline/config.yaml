@@ -1,0 +1,20 @@
+paths:
+  application_train: Dados/raw/application_train.csv
+  bureau: Dados/raw/bureau.csv
+
+database:
+  use_db: true
+  database_url: postgresql+psycopg2://airflow:airflow@localhost:5432/homecredit
+  csv_chunk_size: 5000
+  tables:
+    application_train: application_train
+    bureau: bureau
+    clean_data: clean_data
+    abt: abt
+
+bureau:
+  top_credit_types_n: 10
+
+columns:
+  id: SK_ID_CURR
+  target: TARGET

@@ -1,0 +1,16 @@
+{
+    "melhor_modelo": "XGBoost",
+    "roc_auc": 0.7751895747504455,
+    "average_precision": 0.2619697351938278,
+    "precision_classe_1": 0.18644450720135555,
+    "recall_classe_1": 0.6648539778449144,
+    "f1_classe_1": 0.29122187913542125,
+    "accuracy": 0.7387444514901712,
+    "tempo_treinamento_segundos": 84.31774115562439,
+    "quick_run": false,
+    "random_state": 42,
+    "linhas_treino": 246008,
+    "linhas_teste": 61503,
+    "quantidade_features_brutas": 185,
+    "quantidade_features_processadas": 315
+}
